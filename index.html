@@ -416,7 +416,7 @@ function puff(x,y,z,n,col,sp=4,sz=.2){for(let i=0;i<n;i++){const p=pts[pi=(pi+1)
 /* ---------- 소리 ---------- */
 let AC,mg,wind,wf;
 let stale=false; /* 광고가 소리 장치를 가져간 뒤에는 새로 만든다 */
-function audio(){if(AC&&!stale){AC.resume();return}if(AC){const o=AC;AC=null;off=null;try{o.close()}catch(e){}}stale=false;try{wire(new(window.AudioContext||webkitAudioContext)())}catch(e){AC=null}}
+function audio(){if(AC&&!stale){AC.resume().catch(()=>{});return}if(AC){const o=AC;AC=null;off=null;o.close().catch(()=>{})}stale=false;try{wire(new(window.AudioContext||webkitAudioContext)())}catch(e){AC=null}}
 let mus;const VOL=[0,.4,1,1.45],vol=()=>{if(mg)mg.gain.value=.64*VOL[sv.vol]},buzz=n=>{if(sv.buzz)navigator.vibrate?.(n)};
 function wire(ctx){AC=ctx;mg=AC.createGain();vol();const cp=AC.createDynamicsCompressor();cp.threshold.value=-14;cp.ratio.value=5;mg.connect(cp).connect(AC.destination);
  const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AC.nz=b;
@@ -547,7 +547,7 @@ const PID={rv:'x5NW9-RZ6J-8AWH-7VH6',it:'x9ZUY-QJ9N-CMS8-A3CN'};            // �
 let os=null,SP=false,busy=false,quiet=false,rounds=0;
 const canAd=k=>!!(os&&PID[k]&&os.ads.isSupported(k==='rv'?'rewarded':'interstitial'));
 const want=()=>!(SP||paused||document.hidden||quiet);let why='';
-function sound(){if(!AC)return;if(want())audio();else AC.suspend()}
+function sound(){if(!AC)return;if(want())audio();else AC.suspend().catch(()=>{})}
 /* 소리가 나야 하는데 멈춰 있으면 다시 깨운다. 손이 닿을 때도 한 번 더 */
 {let lt=-1;setInterval(()=>{if(!AC||!want()){lt=-1;return}if(AC.state==='running'&&AC.currentTime===lt)stale=true;lt=AC.currentTime;if(AC.state!=='running'||stale)audio()},1000);
 addEventListener('pointerdown',()=>{if(AC&&want()&&AC.state!=='running')audio()},true)}
@@ -767,7 +767,7 @@ for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.point
 $('tick').onclick=()=>{if(mode==='play'&&!paused)view(g.shots.length-1)};
 /* 사진 보기: 게임 중이면 멈췄다가 3, 2, 1 */
 let vI=0;
-function view(i){if(!g.shots.length)return;vI=(i+g.shots.length)%g.shots.length;const s=g.shots[vI];if(mode==='play'&&!paused){if(g.hold)g.hold.auto=true;paused=true;AC?.suspend()}$('vi').src=s.src;$('vc').innerHTML=_L(`<b>산책 과속 ${s.v}km/h</b> · 과태료 ${fine(s.won)} · ${s.km}km 지점`,`<b>Walking at ${s.v} km/h</b> · ${fine(s.won)} fine · at ${s.km} km`)+` (${vI+1}/${g.shots.length})`;$('vp').hidden=$('vn').hidden=g.shots.length<2;$('view').hidden=false}
+function view(i){if(!g.shots.length)return;vI=(i+g.shots.length)%g.shots.length;const s=g.shots[vI];if(mode==='play'&&!paused){if(g.hold)g.hold.auto=true;paused=true;AC?.suspend().catch(()=>{})}$('vi').src=s.src;$('vc').innerHTML=_L(`<b>산책 과속 ${s.v}km/h</b> · 과태료 ${fine(s.won)} · ${s.km}km 지점`,`<b>Walking at ${s.v} km/h</b> · ${fine(s.won)} fine · at ${s.km} km`)+` (${vI+1}/${g.shots.length})`;$('vp').hidden=$('vn').hidden=g.shots.length<2;$('view').hidden=false}
 /* 고지서 카드: 1080x1350 한 장으로 합성 */
 let DL=null,cardB=null,cardU='';const framed=!!window.claude;if(framed&&window.claude.use)window.claude.use('downloads').then(d=>DL=d).catch(()=>{});
 const OWNER=['패딩 바람으로 끌려감','자다가 잠옷 바람으로 끌려감','정장 입고 출근하다 끌려감','닭 옷 입고 이륙함','우주복 입고 이륙함'],EXC=['"걷고 있었는데요"','"산책 아직 안 끝났는데요"','"준비운동이었는데요"','"저거 양 아님?"','"주인이 느려서 답답했음"'];
@@ -792,7 +792,7 @@ const cardFile=()=>new File([cardB],_L(`산책좀해-${cardB.s.v}km.jpg`,`walk-m
 $('vs').onclick=openCard;$('cx').onclick=()=>$('card').hidden=true;
 $('cshare').onclick=async()=>{try{await navigator.share({files:[cardFile()],text:_L(`시속 ${cardB.s.v}km로 개 산책시키다 찍힘. 과태료 ${cardB.s.won}만원`,`Got caught walking my dog at ${cardB.s.v} km/h. ${fine(cardB.s.won)} fine.`)});$('cm').textContent=_L('공유 완료. 개가 뿌듯해함','Shared. The dog is proud')}catch(e){if(e.name==='AbortError')return;$('cshare').hidden=true;$('cm').textContent=$('csave').hidden?_L('여기선 공유창이 막혀 있음. 사진을 길게 눌러서 저장','Sharing is blocked here. Long-press the image to save'):_L('여기선 공유창이 막혀 있음. 저장해서 올려줘','Sharing is blocked here. Save the image instead')}};
 $('csave').onclick=async()=>{const f=cardFile();try{if(DL){await DL.save({filename:f.name,data:cardB});$('cm').textContent=_L('저장했음','Saved')}else{const a=document.createElement('a');a.href=cardU;a.download=f.name;a.click();$('cm').textContent=_L('저장했음','Saved')}}catch(e){$('cm').textContent=_L('저장이 안 됐음. 사진을 길게 눌러서 저장해봐','Could not save. Try long-pressing the image')}};
-function unview(){if($('view').hidden||!$('card').hidden)return;$('view').hidden=true;if(!paused)return;$('tick').className='';let n=3;const c=$('count');c.hidden=false;c.textContent=n;const t=setInterval(()=>{if(--n)c.textContent=n;else{clearInterval(t);c.hidden=true;paused=false;off=null;AC?.resume()}},550)}
+function unview(){if($('view').hidden||!$('card').hidden)return;$('view').hidden=true;if(!paused)return;$('tick').className='';let n=3;const c=$('count');c.hidden=false;c.textContent=n;const t=setInterval(()=>{if(--n)c.textContent=n;else{clearInterval(t);c.hidden=true;paused=false;off=null;AC?.resume().catch(()=>{})}},550)}
 $('vp').onclick=()=>view(vI-1);$('vn').onclick=()=>view(vI+1);$('vx').onclick=unview;$('view').onclick=e=>{if(e.target===$('view'))unview()};
 $('shots').onclick=e=>{const b=e.target.closest('button');if(b)view(+b.dataset.i)};
 const pb=$('parry');pb.addEventListener('pointerdown',e=>{e.preventDefault();try{pb.setPointerCapture(e.pointerId)}catch(_){}pb.classList.add('on');parry()});for(const n of['pointerup','pointercancel'])pb.addEventListener(n,()=>{if(!pb.classList.contains('on'))return;pb.classList.remove('on');release()});
