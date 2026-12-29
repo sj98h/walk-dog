@@ -542,7 +542,7 @@ function flash(a){if(calmMo)a*=.3;const f=$('flash');f.style.transition='none';f
 let paused=false,holdUI=false;
 /* ---------- 원스토어 웹게임 SDK. 원스토어 앱 밖에서는 아무 일도 안 한다 ---------- */
 const SDK_URL='https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js';
-const PID={rv:'',it:''};            // 원콘솔에서 발급받은 광고 지면 ID (보상형, 전면)
+const PID={rv:'x5NW9-RZ6J-8AWH-7VH6',it:'x9ZUY-QJ9N-CMS8-A3CN'};            // 원콘솔에서 발급받은 광고 지면 ID (보상형, 전면)
 let os=null,SP=false,busy=false,quiet=false,rounds=0;
 const canAd=k=>!!(os&&PID[k]&&os.ads.isSupported(k==='rv'?'rewarded':'interstitial'));
 function sound(){if(!AC)return;if(SP||paused||document.hidden||quiet)AC.suspend();else AC.resume()}
