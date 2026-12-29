@@ -15,7 +15,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
 button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*:not(#toast),*::before,*::after{animation:none!important;transition:none!important}}
 #revive{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:#1b1036d9;text-align:center;color:#fff}
 #revive[hidden],#dbl[hidden]{display:none}#revive>div{display:grid;gap:14px;width:min(300px,70%)}#revive h2{font-size:38px;margin:0}#revive p{margin:0}
 #revive .go{font-size:22px}#revive .alt{background-color:var(--vio);font-size:18px}
@@ -439,7 +439,8 @@ function music(){if(!AC||AC.state!=='running'||mode==='end')return;const o=AC.cu
   if(n>=4&&n<10){if(e%4===0)kick(t,.3);if(e%4===2)clap(t,.16)}
   if(n>=10){if(TR.i<3){if(e%2===0)TR.i<2?thump(t,.5):kick(t,.5);else hat(t,.16);if(e%4===2)clap(t,.32);bass(c[0]-12,t,.12,'sawtooth',.08)}const q=TR.i>2?.4:1;bass(c[1+beat%3]+(beat%2?24:12),t,.13,'square',.04*q);if(m)bass(m+12,t,.2,'square',.045*q);}beat++}}
 const PENTA=[523,587,659,784,880,1047,1175,1319,1568,1760,2093];
-sfx.parry=(p,n)=>{noise(.06,5200,.8);noise(.2,3000,p?.4:.2);tone(170,40,.2,'sine',.7);tone(2430,2380,.28,'triangle',.12);tone(3610,3550,.2,'sine',.08);const f=PENTA[(n-1)%11]*TR.key;tone(f,f,.3,'square',.1);if(p){tone(f*1.5,f*1.5,.32,'triangle',.14,.05);tone(f*2,f*2,.35,'sine',.12,.1)}};
+const clack=(t,v)=>{noise(.022,2600,v*1.5,t);noise(.05,1250,v*1.1,t);noise(.03,6200,v*.8,t);tone(235,120,.045,'triangle',v*.75,t);tone(1730,1690,.03,'square',v*.11,t);tone(2890,2840,.045,'triangle',v*.13,t)};
+sfx.parry=p=>{clack(0,p?.95:.6);if(p)clack(.07,.6)};
 sfx.miss=()=>{tone(240,110,.12,'triangle',.18);noise(.08,700,.2)};
 sfx.fever=()=>{for(let i=0;i<9;i++)tone(PENTA[i],PENTA[i]*1.01,.16,'sawtooth',.09,i*.045);noise(.9,5000,.4,.3);tone(90,30,.7,'sine',.8,.38)};
 sfx.broke=()=>{tone(700,70,.5,'sawtooth',.15);noise(.3,600,.4)};
@@ -480,7 +481,7 @@ function endHold(p){const c=g.hold.c;g.hold=null;c.b.visible=false;c.parts.sh.vi
 const F0=()=>g.combo>=10;
 function ride(dt){const h=g.hold;if(!h){g.lift=damp(g.lift,0,11,dt);return}const c=h.c;g.tx=c.x;g.lift=damp(g.lift,1.5,16,dt);h.t-=dt;
  if(Math.random()<dt*45)puff(g.x+rnd(-.7,.7),1.6,.4,1,F0()?RB:[0xffffff,0x00e5ff,0xffd21f],4,.24);
- if(h.t<=0&&c.at+c.dur-g.time>STEP){h.t+=STEP*2;g.combo++;g.maxC=Math.max(g.maxC,g.combo);g.comboT=5;earn(1);g.score+=100+g.combo*2;showCombo(g.combo,g.combo*37%360);g.kick=Math.max(g.kick,.35);const f=PENTA[(g.combo-1)%11]*TR.key;tone(f,f,.16,'square',.08);tone(f*2,f*2,.14,'sine',.07,.03);tier(g.combo,c)}
+ if(h.t<=0&&c.at+c.dur-g.time>STEP){h.t+=STEP*2;g.combo++;g.maxC=Math.max(g.maxC,g.combo);g.comboT=5;earn(1);g.score+=100+g.combo*2;showCombo(g.combo,g.combo*37%360);g.kick=Math.max(g.kick,.35);clack(0,.38);tier(g.combo,c)}
  if(c.at+c.dur-g.time<(h.auto?0:-.13))endHold(h.auto)}
 function showCombo(n,hue){const F=n>=10,e=$('combo');$('cn').textContent=n;$('ct').textContent=F?'피버':'연속 양몰이';e.className='big stk'+(F?' fever':'');e.style.setProperty('--hot',`hsl(${hue},100%,60%)`);if(n>1)e.style.opacity=1;if(!calmMo)$('cn').animate([{transform:`scale(${1.4+Math.min(.6,n*.02)})`},{transform:'scale(1)'}],{duration:220,easing:'cubic-bezier(.2,1.6,.4,1)'})}
 function hitCar(c,p,start){ /* 양몰이 성공 */
@@ -623,7 +624,7 @@ function step(dt){
  if(play&&(g.boost>0||g.fever>.5)&&Math.random()<dt*60)puff(g.x+rnd(-.5,.5),.6,1,2,g.fever>.5?RB:[0xd4f02c,0xffd21f,0xffffff],3,.22);
  pts.forEach((p,i)=>{if(p.t>0&&p.z<5.5){p.t-=dt;p.vy-=11*dt;p.x+=p.vx*dt;p.y=Math.max(.05,p.y+p.vy*dt);p.z+=(p.vz+sp*.35)*dt;pd.position.set(p.x,p.y,p.z);pd.rotation.set(p.t*7,p.t*5,0);pd.scale.setScalar(p.s*clamp(p.t*2.5))}else pd.scale.setScalar(0);pd.updateMatrix();pm.setMatrixAt(i,pd.matrix)});pm.instanceMatrix.needsUpdate=true;
  if(ghost.visible)ghost.position.set(g.ox+Math.sin(tNow*2)*.25,1.6+Math.min(1.2,g.time*.3)+Math.sin(tNow*3)*.1,2.4);
- sky(play||ended?g.km/GOAL:0);fever();if(fog){for(const o of mistG.children){o.position.x+=o.s*dt*1.6;if(Math.abs(o.position.x)>32)o.position.x*=-.97;o.material.color.copy(S.fog.color)}}camera(dt);hud();pulse(dt);if(AC){wind.gain.value=ended?0:clamp((v-50)/150)*.35;wf.frequency.value=250+v*6;music()}
+ sky(play||ended?g.km/GOAL:0);fever();if(fog){for(const o of mistG.children){o.position.x+=o.s*dt*1.6;if(Math.abs(o.position.x)>32)o.position.x*=-.97;o.material.color.copy(S.fog.color)}}camera(dt);hud();pulse(dt);if(AC){wind.gain.value=ended?0:clamp((v-50)/150)*.1;wf.frequency.value=250+v*6;music()}
 }
 
 /* ---------- 하늘: 낮 → 노을 → 밤 → 아침 ---------- */
@@ -635,7 +636,7 @@ function sky(p){if(Math.abs(p-lastSky)<.002)return;lastSky=p;S.fog.near=fog?13:5
 /* ---------- 피버 ---------- */
 let fOn=false;const hsl=(h,s,l)=>ca.setHSL((h%1+1)%1,s,l),bkM=M(BK);
 function fever(){const f=g.fever,p=1-(g.time/STEP/2)%1;if(f<.02){if(fOn){fOn=false;lastSky=-1;sky(g.km/GOAL);road.material.color.set(TR.road);dashM.color.set(TR.dash);bkM.emissive.set(0);$('lines').style.opacity=$('tint').style.opacity=0}return}
- fOn=true;lastSky=-1;sky(g.km/GOAL);const h=calmMo?.8:tNow*.16,a='#'+cb.set($('app')._t||0x3fa4ea).lerp(hsl(h,.85,.42),f).getHexString();S.fog.color.lerp(hsl(h+.16,.95,.66),f);$('app').style.background=`linear-gradient(${a},#${S.fog.color.getHexString()} 48%)`;
+ fOn=true;lastSky=-1;sky(g.km/GOAL);const h=tNow*.16,a='#'+cb.set($('app')._t||0x3fa4ea).lerp(hsl(h,.85,.42),f).getHexString();S.fog.color.lerp(hsl(h+.16,.95,.66),f);$('app').style.background=`linear-gradient(${a},#${S.fog.color.getHexString()} 48%)`;
  ground.material.color.lerp(hsl(h+.45,.45,.34),f*.85);hillM.color.lerp(hsl(h+.3,.8,.5),f);road.material.color.set(TR.road).lerp(hsl(h+.6,.38,.115),f);dashM.color.set(TR.dash).lerp(hsl(h+.5,1,.68),f);bkM.emissive.set(0).lerp(hsl(h*4,1,.3),f);
  const L=$('lines');L.style.opacity=calmMo?0:f*(.35+p*.35);L.style.transform=`rotate(${(tNow*12|0)*47%360}deg)`;const q=$('tint');q.style.opacity=f*(calmMo?.3:.2+p*.4);q.style.background=`radial-gradient(ellipse,#fff0 48%,#${hsl(h+.5,1,.6).getHexString()})`}
 
