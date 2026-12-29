@@ -415,7 +415,8 @@ function puff(x,y,z,n,col,sp=4,sz=.2){for(let i=0;i<n;i++){const p=pts[pi=(pi+1)
 
 /* ---------- 소리 ---------- */
 let AC,mg,wind,wf;
-function audio(){if(AC){AC.resume();return}try{wire(new(window.AudioContext||webkitAudioContext)())}catch(e){AC=null}}
+let stale=false; /* 광고가 소리 장치를 가져간 뒤에는 새로 만든다 */
+function audio(){if(AC&&!stale){AC.resume();return}if(AC){const o=AC;AC=null;off=null;try{o.close()}catch(e){}}stale=false;try{wire(new(window.AudioContext||webkitAudioContext)())}catch(e){AC=null}}
 let mus;const VOL=[0,.4,1,1.45],vol=()=>{if(mg)mg.gain.value=.64*VOL[sv.vol]},buzz=n=>{if(sv.buzz)navigator.vibrate?.(n)};
 function wire(ctx){AC=ctx;mg=AC.createGain();vol();const cp=AC.createDynamicsCompressor();cp.threshold.value=-14;cp.ratio.value=5;mg.connect(cp).connect(AC.destination);
  const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AC.nz=b;
@@ -545,13 +546,17 @@ const SDK_URL='https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js';
 const PID={rv:'x5NW9-RZ6J-8AWH-7VH6',it:'x9ZUY-QJ9N-CMS8-A3CN'};            // 원콘솔에서 발급받은 광고 지면 ID (보상형, 전면)
 let os=null,SP=false,busy=false,quiet=false,rounds=0;
 const canAd=k=>!!(os&&PID[k]&&os.ads.isSupported(k==='rv'?'rewarded':'interstitial'));
-function sound(){if(!AC)return;if(SP||paused||document.hidden||quiet)AC.suspend();else AC.resume()}
+const want=()=>!(SP||paused||document.hidden||quiet);let why='';
+function sound(){if(!AC)return;if(want())audio();else AC.suspend()}
+/* 소리가 나야 하는데 멈춰 있으면 다시 깨운다. 손이 닿을 때도 한 번 더 */
+{let lt=-1;setInterval(()=>{if(!AC||!want()){lt=-1;return}if(AC.state==='running'&&AC.currentTime===lt)stale=true;lt=AC.currentTime;if(AC.state!=='running'||stale)audio()},1000);
+addEventListener('pointerdown',()=>{if(AC&&want()&&AC.state!=='running')audio()},true)}
 async function store(){try{
   let mk=window.__osMock;
   if(!mk){const m=await import(SDK_URL);mk=m.createSDK||m.default?.createSDK||window.createSDK||window.OneStoreSDK?.createSDK||window.OneStoreH5?.createSDK}
   const k=mk&&mk();if(!k)return;
-  k.on('pause',()=>{SP=true;pauseGame();sound()});
-  k.on('resume',e=>{SP=false;if(e&&'ringerSilent'in e)quiet=!!e.ringerSilent;sound()});
+  k.on('pause',e=>{why=e?.reason||'';SP=true;pauseGame();sound()});
+  k.on('resume',e=>{SP=false;if(e&&'ringerSilent'in e&&why!=='ad'&&why!=='payment')quiet=!!e.ringerSilent;sound()});
   k.on('exit',()=>save());
   const info=await k.initializeAsync();if(!info||info.err)return;
   quiet=!!info.ringerSilent;k.setLoadingProgress(100);await k.startGameAsync();os=k;
@@ -561,9 +566,9 @@ async function store(){try{
 async function reward(){if(busy)return false;busy=true;try{
   const r=await os.ads.showRewardedAsync({placementId:PID.rv,requestId:'walk-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)});
   if(r.status==='failed')toast(_L('광고를 못 불러옴','Ad failed to load'));os.ads.loadRewarded?.({placementId:PID.rv});return r.status==='rewarded';
- }catch(e){return false}finally{busy=false;SP=false}}
+ }catch(e){return false}finally{busy=false;SP=false;stale=true;sound()}}
 /* 결과 화면에서 나갈 때 3판마다 한 번. 이번 판에 보상형을 봤으면 건너뜀 */
-async function leave(next){if(busy)return;if(rounds>=3&&canAd('it')&&!g.sawAd){busy=true;try{const r=await os.ads.showInterstitialAsync({placementId:PID.it});if(r.status==='completed')rounds=0;os.ads.loadInterstitial?.({placementId:PID.it})}catch(e){}busy=false;SP=false}next()}
+async function leave(next){if(busy)return;if(rounds>=3&&canAd('it')&&!g.sawAd){busy=true;try{const r=await os.ads.showInterstitialAsync({placementId:PID.it});if(r.status==='completed')rounds=0;os.ads.loadInterstitial?.({placementId:PID.it})}catch(e){}busy=false;SP=false;stale=true;sound()}next()}
 /* 부활 */
 function askRevive(){paused=true;g.asked=true;sound();$('revive').hidden=false}
 async function revive(){if(busy)return;const ok=await reward();if($('revive').hidden)return;$('revive').hidden=true;
@@ -750,7 +755,7 @@ $('dbl').onclick=async()=>{const b=$('dbl'),run=g;if(!run.got)return;b.disabled=
 const seg=(id,a,on)=>$(id).innerHTML=a.map((x,i)=>`<button data-i="${i}" aria-pressed="${on(i)}">${x}</button>`).join(''),LG=['ko','en'],sounds=()=>{seg('sl',HITS.map(h=>t_(h[0])),i=>i===sv.hit);seg('ll',['한국어','English'],i=>LG[i]===LANG);seg('vl',['끔','작게','보통','크게'].map(t_),i=>i===sv.vol);seg('fx',['진동','화면 흔들림'].map(t_),i=>i?!calmMo:sv.buzz)};
 const segOn=(id,f)=>$(id).onclick=e=>{const b=e.target.closest('button');if(b){f(+b.dataset.i);save();sounds()}};
 let sN=0,sT=0;const tap=()=>{audio();const t=performance.now();sN=t-sT<1500?sN+1:1;sT=t;sfx.parry(true,sN)};
-segOn('sl',i=>{sv.hit=i;sN=0;tap()});segOn('vl',i=>{sv.vol=i;vol();tap()});segOn('ll',i=>{sv.lang=LANG=LG[i];lang()});segOn('fx',i=>{if(i)sv.calm=calmMo=!calmMo;else{sv.buzz=!sv.buzz;buzz(60)}});
+segOn('sl',i=>{sv.hit=i;sN=0;tap()});segOn('vl',i=>{quiet=false;sv.vol=i;vol();tap()});segOn('ll',i=>{sv.lang=LANG=LG[i];lang()});segOn('fx',i=>{if(i)sv.calm=calmMo=!calmMo;else{sv.buzz=!sv.buzz;buzz(60)}});
 $('mb').onclick=()=>{audio();modes();$('mods').hidden=false};$('mx').onclick=()=>$('mods').hidden=true;$('ml').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;setMask(i?MASK^1<<(i-1):0);choose(sel);sfx.good();modes()};
 {const b=$('sp');b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');tap()});for(const n of['pointerup','pointercancel','pointerleave'])b.addEventListener(n,()=>b.classList.remove('on'))}
 $('shopb').onclick=()=>{audio();shop('dh')};$('back').onclick=unshop;$('buy').onclick=buy;$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)shop(b.dataset.k)};$('goods').onclick=e=>{const b=e.target.closest('button');if(b)tryOn(+b.dataset.i)};$('pick').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='start')return go();audio();choose(+b.dataset.i)};
